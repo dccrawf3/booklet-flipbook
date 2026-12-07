@@ -10,7 +10,9 @@
   body { display: flex; flex-direction: column; align-items: center; }
   #book { margin: 24px auto 0; width: 100%; }
   .page img { width: 100%; height: 100%; object-fit: contain; display: block; }
-  nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; align-items: center; padding: 16px; }
+  /* Above the book: on phones the library's wrapper overhangs the controls and
+     swallows taps (it cancels touchstart), so iOS never fires the click. */
+  nav { position: relative; z-index: 10; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; align-items: center; padding: 16px; }
   button, a.btn { background: #444; color: #eee; border: 0; border-radius: 6px;
     padding: 8px 14px; font: inherit; white-space: nowrap; cursor: pointer; text-decoration: none; }
   button:hover, a.btn:hover { background: #555; }
@@ -36,9 +38,11 @@ const load = window.PAGES ? Promise.resolve(window.PAGES)
 load.then(({ width, height, pages }) => {
   const book = document.getElementById('book');
   // ponytail: sized to the window once at load; reload after big window resizes.
-  const maxH = Math.min(height, window.innerHeight - 110);
+  const navH = document.querySelector('nav').offsetHeight;  // taller when the buttons wrap
+  const maxH = Math.min(height, window.innerHeight - navH - 32);
   const maxW = Math.round(maxH * width / height);
-  book.style.maxWidth = 2 * maxW + 'px';
+  const minW = Math.min(320, maxW);
+  const onePage = book.clientWidth < 2 * minW;  // same test the library uses for portrait
 
   const last = pages.length - 1;
   book.innerHTML = pages.map((src, i) => {
@@ -50,13 +54,17 @@ load.then(({ width, height, pages }) => {
   const flip = new St.PageFlip(book, {
     width, height,              // single-page size; spreads show two side by side
     size: 'stretch',
-    // below 2 x minWidth the library switches to one page at a time (phones)
-    minWidth: 320, maxWidth: maxW, minHeight: Math.round(320 * height / width), maxHeight: maxH,
+    // below 2 x minWidth the library switches to one page at a time (phones);
+    // never above maxW, or short screens (phone held sideways) get a book taller than the window
+    minWidth: minW, maxWidth: maxW, minHeight: Math.round(minW * height / width), maxHeight: maxH,
     showCover: true,            // front and back cover shown on their own
     mobileScrollSupport: false,
     maxShadowOpacity: 0.4,
   });
   flip.loadFromHTML(book.querySelectorAll('.page'));
+  // after loading, which sets its own max-width (two pages wide even on phones)
+  book.style.maxWidth = (onePage ? maxW : 2 * maxW) + 'px';
+  flip.update();
 
   const count = document.getElementById('count');
   const show = () => count.textContent =
