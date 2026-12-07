@@ -2,7 +2,7 @@
 
     python3 build.py
 
-Reads   source/*.tif(f)   (sorted by name: name them 01-front.tif ... 12-back.tif)
+Reads   source/*.tif(f) (or .jpg/.png), sorted by name: 01-front.tif ... 12-back.tif
 Writes  pages/NN.webp      web-sized page images
         pages.json         page list + size, read by index.html
         dist/booklet.html  single self-contained file (images, viewer and PDF inlined)
@@ -17,9 +17,9 @@ SRC, OUT, DIST = ROOT / "source", ROOT / "pages", ROOT / "dist"
 LONG_EDGE = 2000   # px; sharp on high-DPI screens without huge files
 QUALITY = 85
 
-tiffs = sorted(p for p in SRC.iterdir() if p.suffix.lower() in (".tif", ".tiff"))
+tiffs = sorted(p for p in SRC.iterdir() if p.suffix.lower() in (".tif", ".tiff", ".jpg", ".png"))
 if not tiffs:
-    raise SystemExit("No TIFFs in source/")
+    raise SystemExit("No page images (.tif/.jpg/.png) in source/")
 
 OUT.mkdir(exist_ok=True)
 for old in OUT.glob("*.webp"):
@@ -51,9 +51,12 @@ html = (ROOT / "index.html").read_text()
 lib = (ROOT / "vendor/page-flip.browser.js").read_text()
 html = html.replace('<script src="vendor/page-flip.browser.js"></script>',
                     f"<script>{lib}</script>\n<script>window.PAGES = {json.dumps(inline)};</script>")
-pdf = ROOT / "booklet.pdf"
-if pdf.exists():
-    html = html.replace('href="booklet.pdf"', f'href="{data_uri(pdf, "application/pdf")}"')
+# The print PDF is usually too big to inline, so embed a screen-resolution copy
+# built from the web pages (~240 dpi at 8.5 in tall).
 DIST.mkdir(exist_ok=True)
+pdf = DIST / "booklet-screen.pdf"
+ims = [Image.open(ROOT / p).convert("RGB") for p in pages]
+ims[0].save(pdf, save_all=True, append_images=ims[1:], resolution=LONG_EDGE / 8.5, quality=80)
+html = html.replace('href="booklet.pdf"', f'href="{data_uri(pdf, "application/pdf")}"')
 (DIST / "booklet.html").write_text(html)
 print(f"{len(pages)} pages; dist/booklet.html = {(DIST / 'booklet.html').stat().st_size / 1e6:.1f} MB")
