@@ -41,6 +41,8 @@ Attach it to a GitHub Release for each tagged edition.
 
 - The first build used the 600-dpi page scans pulled from `booklet.pdf`
   (`pdfimages -j booklet.pdf source/p`). Swap in the TIFFs any time and rebuild.
+- `build.py` auto-trims white scanner margins (`TRIM = True`): each page is cropped to the
+  parchment area, all pages to the same size. Set `TRIM = False` for clean digital exports.
 - Master images are git-ignored because large binaries bloat a repo. To version them too,
   use Git LFS: `git lfs track "*.tif"`, then remove the `source/` line from `.gitignore`.
 - Navigation: buttons, ← / → keys, click or drag a page corner, swipe on touch screens.
