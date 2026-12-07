@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Booklet</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #2b2b2b; color: #eee;
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; }
+  #book { margin: 24px auto 0; width: 100%; }
+  .page img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; align-items: center; padding: 16px; }
+  button, a.btn { background: #444; color: #eee; border: 0; border-radius: 6px;
+    padding: 8px 14px; font: inherit; white-space: nowrap; cursor: pointer; text-decoration: none; }
+  button:hover, a.btn:hover { background: #555; }
+  button:focus-visible, a.btn:focus-visible { outline: 2px solid #9cf; }
+  #count { min-width: 7em; text-align: center; }
+</style>
+</head>
+<body>
+<div id="book" role="region" aria-label="Booklet viewer"></div>
+<nav>
+  <button id="prev" aria-label="Previous page">&larr; Prev</button>
+  <span id="count" aria-live="polite"></span>
+  <button id="next" aria-label="Next page">Next &rarr;</button>
+  <a class="btn" id="pdf" href="booklet.pdf" download="booklet.pdf">Download PDF</a>
+</nav>
+
+<script src="vendor/page-flip.browser.js"></script>
+<script>
+// PAGES is inlined by build.py for the standalone file; otherwise read pages.json.
+const load = window.PAGES ? Promise.resolve(window.PAGES)
+  : fetch('pages.json').then(r => r.json());
+
+load.then(({ width, height, pages }) => {
+  const book = document.getElementById('book');
+  // ponytail: sized to the window once at load; reload after big window resizes.
+  const maxH = Math.min(height, window.innerHeight - 110);
+  const maxW = Math.round(maxH * width / height);
+  book.style.maxWidth = 2 * maxW + 'px';
+
+  const last = pages.length - 1;
+  book.innerHTML = pages.map((src, i) => {
+    const label = i === 0 ? 'Front cover' : i === last ? 'Back cover' : `Page ${i + 1}`;
+    const hard = i === 0 || i === last ? ' data-density="hard"' : '';
+    return `<div class="page"${hard}><img src="${src}" alt="${label}" loading="lazy"></div>`;
+  }).join('');
+
+  const flip = new St.PageFlip(book, {
+    width, height,              // single-page size; spreads show two side by side
+    size: 'stretch',
+    // below 2 x minWidth the library switches to one page at a time (phones)
+    minWidth: 320, maxWidth: maxW, minHeight: Math.round(320 * height / width), maxHeight: maxH,
+    showCover: true,            // front and back cover shown on their own
+    mobileScrollSupport: false,
+    maxShadowOpacity: 0.4,
+  });
+  flip.loadFromHTML(book.querySelectorAll('.page'));
+
+  const count = document.getElementById('count');
+  const show = () => count.textContent =
+    `Page ${flip.getCurrentPageIndex() + 1} of ${flip.getPageCount()}`;
+  flip.on('flip', show); flip.on('init', show); show();
+
+  document.getElementById('prev').onclick = () => flip.flipPrev();
+  document.getElementById('next').onclick = () => flip.flipNext();
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft') flip.flipPrev();
+    if (e.key === 'ArrowRight') flip.flipNext();
+  });
+});
+</script>
+</body>
+</html>
